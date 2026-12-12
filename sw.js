@@ -1,0 +1,17 @@
+// Работа без интернета. Версия меняется при каждой сборке, старый кэш удаляется.
+const KESH = 'pdd-kg-2c2d442727';
+const FAYLY = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(KESH).then(c => c.addAll(FAYLY)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== KESH).map(x => caches.delete(x)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  // Страницу сначала берём из сети (чтобы видеть обновления), без сети — из кэша
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(o => { const k = o.clone(); caches.open(KESH).then(c => c.put('./index.html', k)); return o; })
+      .catch(() => caches.match('./index.html')));
+    return;
+  }
+  e.respondWith(caches.match(e.request).then(o => o || fetch(e.request)));
+});
